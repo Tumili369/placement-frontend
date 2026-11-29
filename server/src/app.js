@@ -23,19 +23,29 @@ app.use(morgan('dev'));
 
 // CORS configuration supporting credentials (cookies)
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.CLIENT_URL,
+  'https://tumiliplacementsguide.vercel.app',
+  'http://localhost:5173',
   'http://localhost:3000',
   'http://127.0.0.1:5173'
-];
+].filter(Boolean).map(url => url.replace(/\/$/, ''));
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+      
+      const cleanOrigin = origin.replace(/\/$/, '');
+      const isAllowed = 
+        allowedOrigins.includes(cleanOrigin) ||
+        cleanOrigin.endsWith('.vercel.app') ||
+        process.env.NODE_ENV === 'development';
+
+      if (isAllowed) {
         callback(null, true);
       } else {
+        console.warn(`[CORS Blocked]: Origin ${origin} not in allowed list:`, allowedOrigins);
         callback(new Error('Blocked by CORS policy'));
       }
     },
