@@ -6,6 +6,8 @@ import dotenv from 'dotenv';
 import { query } from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import problemRoutes from './routes/problem.routes.js';
+import taskRoutes from './routes/task.routes.js';
+import sessionRoutes from './routes/session.routes.js';
 
 dotenv.config();
 
@@ -45,6 +47,8 @@ app.use(cookieParser());
 // Mount Authentication routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/problems', problemRoutes);
+app.use('/api/v1/tasks', taskRoutes);
+app.use('/api/v1/sessions', sessionRoutes);
 
 // Base API route test / Health check (includes live DB connectivity check)
 app.get('/api/v1/health', async (req, res) => {
