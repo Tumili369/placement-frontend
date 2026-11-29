@@ -14,7 +14,8 @@ import {
   X,
   AlertCircle,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  BookOpen
 } from 'lucide-react';
 import api from '../services/api';
 
