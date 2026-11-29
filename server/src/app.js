@@ -15,6 +15,9 @@ dotenv.config();
 
 const app = express();
 
+// Trust proxy for production cloud deployments (Render, Vercel, Railway, etc.)
+app.set('trust proxy', 1);
+
 // Request logging
 app.use(morgan('dev'));
 
