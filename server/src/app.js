@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js';
 import problemRoutes from './routes/problem.routes.js';
 import taskRoutes from './routes/task.routes.js';
 import sessionRoutes from './routes/session.routes.js';
+import analyticsRoutes from './routes/analytics.routes.js';
 
 dotenv.config();
 
@@ -49,6 +50,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/problems', problemRoutes);
 app.use('/api/v1/tasks', taskRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
 
 // Base API route test / Health check (includes live DB connectivity check)
 app.get('/api/v1/health', async (req, res) => {
