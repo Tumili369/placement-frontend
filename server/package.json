@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "migrate": "node src/migrations/migrate.js",
+    "seed": "node src/seed/seed_topics.js",
+    "seed:problems": "node src/seed/seed_problems.js"
   },
   "keywords": [
     "placement",

@@ -12,9 +12,12 @@ import {
   Activity,
   Terminal,
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  LogOut,
+  User
 } from 'lucide-react';
 import { checkApiHealth } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const navItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
@@ -29,6 +32,7 @@ export default function DashboardLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [apiStatus, setApiStatus] = useState({ status: 'checking', message: 'Checking backend...' });
   const location = useLocation();
+  const { user, logout } = useAuth();
 
   const formattedDate = new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
@@ -37,13 +41,24 @@ export default function DashboardLayout() {
     year: 'numeric',
   }).format(new Date());
 
+  const getInitials = (name) => {
+    if (!name) return 'PO';
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+  };
+
   useEffect(() => {
     let isMounted = true;
     const verifyBackend = async () => {
       const res = await checkApiHealth();
       if (isMounted) {
         if (res.success) {
-          setApiStatus({ status: 'online', message: 'Backend Connected' });
+          const dbMsg = res.data?.database === 'connected' ? 'PostgreSQL Active' : 'DB Reconnecting';
+          setApiStatus({ status: 'online', message: dbMsg });
         } else {
           setApiStatus({ status: 'offline', message: 'Backend Offline' });
         }
@@ -127,25 +142,38 @@ export default function DashboardLayout() {
           })}
         </nav>
 
-        {/* Bottom Tagline & Milestone Info */}
-        <div className="p-4 border-t border-border bg-surface/50">
-          <div className="flex items-center gap-2 mb-2">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                apiStatus.status === 'online'
-                  ? 'bg-primary animate-pulse'
-                  : apiStatus.status === 'checking'
-                  ? 'bg-warning animate-pulse'
-                  : 'bg-rose-500'
-              }`}
-            />
-            <span className="text-xs font-mono font-medium text-slate-300">
-              {apiStatus.message}
-            </span>
+        {/* Authenticated User & Logout Action */}
+        <div className="p-3 border-t border-border bg-surface/80">
+          <div className="flex items-center justify-between p-2 rounded-lg bg-background border border-border/80">
+            <div className="flex items-center space-x-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center font-mono text-xs font-bold text-primary shrink-0">
+                {getInitials(user?.name)}
+              </div>
+              <div className="min-w-0 truncate">
+                <p className="text-xs font-semibold text-slate-200 truncate">{user?.name || 'Developer'}</p>
+                <p className="text-[10px] text-slate-400 font-mono truncate">{user?.email}</p>
+              </div>
+            </div>
+            <button
+              onClick={logout}
+              title="Sign Out"
+              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-md transition-colors shrink-0 ml-1"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
-          <p className="text-[11px] text-slate-400 italic">
-            "Build Skills. Track Progress. Get Placed."
-          </p>
+
+          <div className="mt-2.5 px-2 flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  apiStatus.status === 'online' ? 'bg-primary' : 'bg-warning animate-ping'
+                }`}
+              />
+              <span className="text-[10px] font-mono text-slate-400">{apiStatus.message}</span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-500">v1.0.0</span>
+          </div>
         </div>
       </aside>
 
@@ -161,9 +189,9 @@ export default function DashboardLayout() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="hidden sm:block">
-              <span className="text-xs font-mono text-slate-400">STATUS:</span>
+              <span className="text-xs font-mono text-slate-400">ACTIVE SESSION:</span>
               <span className="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono bg-primary/10 text-primary border border-primary/20">
-                Milestone 1 Active
+                Placement OS • Milestone 3
               </span>
             </div>
           </div>
@@ -171,10 +199,10 @@ export default function DashboardLayout() {
           <div className="flex items-center space-x-4">
             <div className="text-right hidden sm:block">
               <p className="text-xs font-mono text-slate-300">{formattedDate}</p>
-              <p className="text-[10px] text-slate-400">Placement Prep Session</p>
+              <p className="text-[10px] text-slate-400">Placement Prep Mode</p>
             </div>
-            <div className="w-8 h-8 rounded-full bg-surface-hover border border-border flex items-center justify-center font-mono text-xs font-bold text-secondary">
-              PO
+            <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center font-mono text-xs font-bold text-primary">
+              {getInitials(user?.name)}
             </div>
           </div>
         </header>
@@ -182,7 +210,7 @@ export default function DashboardLayout() {
         {/* Main Routed Page Content */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-background">
           <div className="max-w-7xl mx-auto">
-            <Outlet context={{ apiStatus }} />
+            <Outlet context={{ apiStatus, user }} />
           </div>
         </main>
       </div>

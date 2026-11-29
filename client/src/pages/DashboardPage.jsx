@@ -34,8 +34,8 @@ export default function DashboardPage() {
 
   const milestones = [
     { id: 1, title: 'Milestone 1: Stack & Layout', status: 'Completed', desc: 'React + Vite, Tailwind CSS, Express API, live communication & dark layout' },
-    { id: 2, title: 'Milestone 2: Database Schema', status: 'Next', desc: 'PostgreSQL schema with 8 tables, UUIDs, constraints, and topic seeds' },
-    { id: 3, title: 'Milestone 3: Authentication', status: 'Pending', desc: 'bcrypt hashing, JWT HTTP-only cookies, protected routes and sessions' },
+    { id: 2, title: 'Milestone 2: Database Schema', status: 'Active', desc: 'PostgreSQL schema with 8 tables, UUIDs, constraints, and 17 topic seeds' },
+    { id: 3, title: 'Milestone 3: Authentication', status: 'Next', desc: 'bcrypt hashing, JWT HTTP-only cookies, protected routes and sessions' },
     { id: 4, title: 'Milestone 4: Problem Library', status: 'Pending', desc: 'Problem management, dual Java/Python tracking, tags, filtering, and search' },
     { id: 5, title: 'Milestone 5: Daily Planner', status: 'Pending', desc: 'Task scheduler, study duration logging, and daily completion tracker' },
     { id: 6, title: 'Milestone 6: Real Analytics', status: 'Pending', desc: 'Topic-wise progress, weekly study charts, and language distribution' },
@@ -106,12 +106,14 @@ export default function DashboardPage() {
         ) : healthData ? (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs font-mono">
             <div className="bg-surface-hover/70 p-3 rounded-lg border border-border/70">
-              <span className="text-slate-400 block mb-1">Status</span>
+              <span className="text-slate-400 block mb-1">Express API</span>
               <span className="text-primary font-bold">{healthData.status}</span>
             </div>
             <div className="bg-surface-hover/70 p-3 rounded-lg border border-border/70">
-              <span className="text-slate-400 block mb-1">Service</span>
-              <span className="text-slate-200 font-bold">{healthData.app}</span>
+              <span className="text-slate-400 block mb-1">PostgreSQL</span>
+              <span className={healthData.database === 'connected' ? 'text-primary font-bold' : 'text-warning font-bold'}>
+                {healthData.database === 'connected' ? 'Connected (Pool)' : 'Pending DATABASE_URL'}
+              </span>
             </div>
             <div className="bg-surface-hover/70 p-3 rounded-lg border border-border/70">
               <span className="text-slate-400 block mb-1">Environment</span>

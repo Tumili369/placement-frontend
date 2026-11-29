@@ -3,6 +3,9 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
+import { query } from './config/db.js';
+import authRoutes from './routes/auth.routes.js';
+import problemRoutes from './routes/problem.routes.js';
 
 dotenv.config();
 
@@ -39,16 +42,47 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Base API route test / Health check
-app.get('/api/v1/health', (req, res) => {
+// Mount Authentication routes
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/problems', problemRoutes);
+
+// Base API route test / Health check (includes live DB connectivity check)
+app.get('/api/v1/health', async (req, res) => {
+  let dbStatus = 'disconnected';
+  try {
+    const dbTest = await query('SELECT 1');
+    if (dbTest && dbTest.rowCount > 0) {
+      dbStatus = 'connected';
+    }
+  } catch (err) {
+    dbStatus = 'unreachable';
+  }
+
   res.status(200).json({
     status: 'online',
     app: 'Placement OS API',
     tagline: 'Build Skills. Track Progress. Get Placed.',
     version: '1.0.0',
+    database: dbStatus,
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development'
   });
+});
+
+// Topics listing endpoint
+app.get('/api/v1/topics', async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT id, name, category, description FROM topics ORDER BY category, name ASC'
+    );
+    res.status(200).json({
+      success: true,
+      count: result.rowCount,
+      topics: result.rows
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // 404 Handler for unmatched routes
