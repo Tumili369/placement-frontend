@@ -529,8 +529,15 @@ export default function ProblemLibraryPage() {
                     </button>
                   </div>
 
-                  {/* Edit & Delete Actions */}
+                  {/* Notes, Edit & Delete Actions */}
                   <div className="flex items-center gap-1">
+                    <a
+                      href="/notes"
+                      title="View / Add Problem Notes"
+                      className="p-1.5 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-md transition-colors"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                    </a>
                     <button
                       onClick={() => openEditModal(problem)}
                       title="Edit Problem"
