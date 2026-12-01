@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Code2,
   Search,
@@ -23,6 +24,8 @@ export default function ProblemLibraryPage() {
   const [problems, setProblems] = useState([]);
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+  const [visibleCount, setVisibleCount] = useState(25);
 
   // Filters state
   const [search, setSearch] = useState('');
@@ -48,6 +51,7 @@ export default function ProblemLibraryPage() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const isFirstFetchRef = useRef(true);
+  const abortControllerRef = useRef(null);
 
   // Fetch topics
   useEffect(() => {
@@ -66,7 +70,14 @@ export default function ProblemLibraryPage() {
 
   // Fetch problems with current filters
   const fetchProblems = async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
+    setFetchError('');
     try {
       const params = {};
       if (search) params.search = search;
@@ -78,14 +89,21 @@ export default function ProblemLibraryPage() {
       if (needsRevisionOnly) params.needsRevision = 'true';
       if (sortBy) params.sort = sortBy;
 
-      const res = await api.get('/problems', { params });
+      const res = await api.get('/problems', { params, signal: controller.signal });
       if (res.data?.problems) {
         setProblems(res.data.problems);
+        setVisibleCount(25);
       }
     } catch (err) {
+      if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') {
+        return;
+      }
       console.error('Failed to fetch problems:', err);
+      setFetchError(err.message || 'Unable to load problems. Please check your connection and try again.');
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
@@ -93,12 +111,16 @@ export default function ProblemLibraryPage() {
     if (isFirstFetchRef.current) {
       isFirstFetchRef.current = false;
       fetchProblems();
-      return;
+      return () => {
+        if (abortControllerRef.current) abortControllerRef.current.abort();
+      };
     }
     const timer = setTimeout(() => {
       fetchProblems();
     }, search ? 250 : 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [search, platform, difficulty, selectedTopicId, statusFilter, languageFilter, needsRevisionOnly, sortBy]);
 
   // Update Java or Python attempt
@@ -400,6 +422,19 @@ export default function ProblemLibraryPage() {
           <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <span>Loading verified problems from database...</span>
         </div>
+      ) : fetchError ? (
+        <div className="bg-rose-500/5 border border-rose-500/30 rounded-xl p-10 text-center space-y-3">
+          <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
+          <h3 className="text-base font-semibold text-rose-300 font-mono">Failed to load Problem Library</h3>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">{fetchError}</p>
+          <button
+            onClick={fetchProblems}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-background text-xs font-mono font-bold transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
       ) : problems.length === 0 ? (
         <div className="bg-surface/50 border border-dashed border-border rounded-xl p-12 text-center space-y-3">
           <Code2 className="w-8 h-8 text-slate-600 mx-auto" />
@@ -424,7 +459,7 @@ export default function ProblemLibraryPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {problems.map((problem) => {
+          {problems.slice(0, visibleCount).map((problem) => {
             const javaAttempt = problem.attempts?.find((a) => a.language === 'Java') || { status: 'Not Started' };
             const pythonAttempt = problem.attempts?.find((a) => a.language === 'Python') || { status: 'Not Started' };
 
@@ -469,12 +504,12 @@ export default function ProblemLibraryPage() {
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <a
                       href={problem.problem_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-base font-semibold text-slate-100 hover:text-primary transition-colors flex items-center gap-1.5 group"
+                      className="text-base font-semibold text-slate-100 hover:text-primary transition-colors flex items-center gap-1.5 group min-w-0 max-w-full"
                     >
                       <span className="truncate">{problem.title}</span>
                       <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-primary shrink-0 transition-colors" />
@@ -538,13 +573,13 @@ export default function ProblemLibraryPage() {
 
                   {/* Notes, Edit & Delete Actions */}
                   <div className="flex items-center gap-1">
-                    <a
-                      href="/notes"
+                    <Link
+                      to="/notes"
                       title="View / Add Problem Notes"
                       className="p-1.5 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-md transition-colors"
                     >
                       <BookOpen className="w-4 h-4" />
-                    </a>
+                    </Link>
                     <button
                       onClick={() => openEditModal(problem)}
                       title="Edit Problem"
@@ -564,6 +599,25 @@ export default function ProblemLibraryPage() {
               </div>
             );
           })}
+
+          {visibleCount < problems.length && (
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 25)}
+                className="px-4 py-2 rounded-lg bg-surface hover:bg-surface-hover border border-border text-xs font-mono text-slate-200 transition-colors"
+              >
+                Load More ({Math.min(25, problems.length - visibleCount)} more of {problems.length - visibleCount} remaining)
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleCount(problems.length)}
+                className="px-4 py-2 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/30 text-xs font-mono text-primary transition-colors"
+              >
+                Show All ({problems.length})
+              </button>
+            </div>
+          )}
         </div>
       )}
 
