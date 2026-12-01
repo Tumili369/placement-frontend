@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Bookmark,
@@ -18,6 +18,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import api from '../services/api';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function NotesPage() {
   const [notes, setNotes] = useState([]);
@@ -44,6 +45,9 @@ export default function NotesPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [deleteNoteTarget, setDeleteNoteTarget] = useState(null);
+  const [deletingNote, setDeletingNote] = useState(false);
+  const isFirstFetchRef = useRef(true);
 
   // Fetch problems for dropdown in modal
   useEffect(() => {
@@ -81,9 +85,14 @@ export default function NotesPage() {
   };
 
   useEffect(() => {
+    if (isFirstFetchRef.current) {
+      isFirstFetchRef.current = false;
+      fetchNotes();
+      return;
+    }
     const timer = setTimeout(() => {
       fetchNotes();
-    }, 200);
+    }, search ? 200 : 0);
     return () => clearTimeout(timer);
   }, [activeTab, search, languageFilter]);
 
@@ -112,14 +121,26 @@ export default function NotesPage() {
     }
   };
 
-  // Delete note
-  const handleDeleteNote = async (noteId) => {
-    if (!window.confirm('Are you sure you want to delete this problem note?')) return;
+  // Request delete confirmation for note
+  const requestDeleteNote = (note) => {
+    setDeleteNoteTarget({
+      id: note.id,
+      title: note.problem_title || 'this problem note'
+    });
+  };
+
+  // Confirm delete note
+  const handleConfirmDeleteNote = async () => {
+    if (!deleteNoteTarget) return;
+    setDeletingNote(true);
     try {
-      await api.delete(`/notes/${noteId}`);
-      setNotes((prev) => prev.filter((n) => n.id !== noteId));
+      await api.delete(`/notes/${deleteNoteTarget.id}`);
+      setNotes((prev) => prev.filter((n) => n.id !== deleteNoteTarget.id));
+      setDeleteNoteTarget(null);
     } catch (err) {
       alert('Failed to delete note: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setDeletingNote(false);
     }
   };
 
@@ -337,7 +358,8 @@ export default function NotesPage() {
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => handleDeleteNote(note.id)}
+                      onClick={() => requestDeleteNote(note)}
+                      title="Delete Note"
                       className="p-1.5 rounded-lg bg-background text-slate-500 hover:text-rose-400 border border-border"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -563,6 +585,18 @@ export default function NotesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteNoteTarget)}
+        title="Delete Note"
+        message={`Are you sure you want to delete the note for "${deleteNoteTarget?.title}"? This action cannot be undone.`}
+        confirmText="Delete Note"
+        cancelText="Cancel"
+        variant="danger"
+        loading={deletingNote}
+        onConfirm={handleConfirmDeleteNote}
+        onCancel={() => setDeleteNoteTarget(null)}
+      />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import api from '../services/api';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function PlannerPage() {
   const [activeTab, setActiveTab] = useState('tasks'); // 'tasks' or 'sessions'
@@ -44,6 +45,10 @@ export default function PlannerPage() {
   const [sessionDifficulties, setSessionDifficulties] = useState('');
   const [sessionSubmitting, setSessionSubmitting] = useState(false);
   const [sessionSuccess, setSessionSuccess] = useState(false);
+
+  // Delete confirmation modal state
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Load topics for session dropdown
   useEffect(() => {
@@ -159,14 +164,13 @@ export default function PlannerPage() {
     }
   };
 
-  // Handle delete task
-  const handleDeleteTask = async (taskId) => {
-    try {
-      await api.delete(`/tasks/${taskId}`);
-      setTasks((prev) => prev.filter((t) => t.id !== taskId));
-    } catch (err) {
-      alert('Failed to delete task: ' + (err.response?.data?.message || err.message));
-    }
+  // Request delete confirmation for task or session
+  const requestDeleteTask = (task) => {
+    setDeleteTarget({
+      type: 'task',
+      id: task.id,
+      title: task.title
+    });
   };
 
   // Handle create study session
@@ -198,14 +202,35 @@ export default function PlannerPage() {
     }
   };
 
-  // Handle delete session
-  const handleDeleteSession = async (sessionId) => {
-    if (!window.confirm('Delete this study session record?')) return;
+  // Request delete confirmation for study session
+  const requestDeleteSession = (session) => {
+    setDeleteTarget({
+      type: 'session',
+      id: session.id,
+      title: `${session.topic} (${session.duration_minutes} mins)`
+    });
+  };
+
+  // Execute confirmed delete
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/sessions/${sessionId}`);
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      if (deleteTarget.type === 'task') {
+        await api.delete(`/tasks/${deleteTarget.id}`);
+        setTasks((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+      } else {
+        await api.delete(`/sessions/${deleteTarget.id}`);
+        setSessions((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+      }
+      setDeleteTarget(null);
     } catch (err) {
-      alert('Failed to delete session: ' + (err.response?.data?.message || err.message));
+      alert(
+        `Failed to delete ${deleteTarget.type}: ` +
+          (err.response?.data?.message || err.message)
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -446,7 +471,7 @@ export default function PlannerPage() {
                   </div>
 
                   <button
-                    onClick={() => handleDeleteTask(task.id)}
+                    onClick={() => requestDeleteTask(task)}
                     title="Delete Task"
                     className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-md transition-colors shrink-0"
                   >
@@ -593,7 +618,8 @@ export default function PlannerPage() {
                           {session.duration_minutes} mins
                         </span>
                         <button
-                          onClick={() => handleDeleteSession(session.id)}
+                          onClick={() => requestDeleteSession(session)}
+                          title="Delete Study Session"
                           className="p-1 text-slate-500 hover:text-rose-400 rounded transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -620,6 +646,22 @@ export default function PlannerPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={deleteTarget?.type === 'task' ? 'Delete Task' : 'Delete Study Session'}
+        message={
+          deleteTarget?.type === 'task'
+            ? `Are you sure you want to delete the task "${deleteTarget?.title}"? This action cannot be undone.`
+            : `Are you sure you want to delete the study session "${deleteTarget?.title}"? This action cannot be undone.`
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

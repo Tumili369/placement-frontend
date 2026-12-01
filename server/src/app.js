@@ -59,16 +59,26 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Mount Authentication routes
+// Mount Authentication and Resource routes (supports both /api/v1 prefix and root prefix)
 app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/problems', problemRoutes);
-app.use('/api/v1/tasks', taskRoutes);
-app.use('/api/v1/sessions', sessionRoutes);
-app.use('/api/v1/analytics', analyticsRoutes);
-app.use('/api/v1/notes', noteRoutes);
+app.use('/auth', authRoutes);
 
-// Base API route test / Health check (includes live DB connectivity check)
-app.get('/api/v1/health', async (req, res) => {
+app.use('/api/v1/problems', problemRoutes);
+app.use('/problems', problemRoutes);
+
+app.use('/api/v1/tasks', taskRoutes);
+app.use('/tasks', taskRoutes);
+
+app.use('/api/v1/sessions', sessionRoutes);
+app.use('/sessions', sessionRoutes);
+
+app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/analytics', analyticsRoutes);
+
+app.use('/api/v1/notes', noteRoutes);
+app.use('/notes', noteRoutes);
+
+const healthHandler = async (req, res) => {
   let dbStatus = 'disconnected';
   try {
     const dbTest = await query('SELECT 1');
@@ -88,14 +98,17 @@ app.get('/api/v1/health', async (req, res) => {
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development'
   });
-});
+};
 
-// Topics listing endpoint
-app.get('/api/v1/topics', async (req, res, next) => {
+app.get('/api/v1/health', healthHandler);
+app.get('/health', healthHandler);
+
+const topicsHandler = async (req, res, next) => {
   try {
     const result = await query(
       'SELECT id, name, category, description FROM topics ORDER BY category, name ASC'
     );
+    res.set('Cache-Control', 'public, max-age=300');
     res.status(200).json({
       success: true,
       count: result.rowCount,
@@ -104,7 +117,10 @@ app.get('/api/v1/topics', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});
+};
+
+app.get('/api/v1/topics', topicsHandler);
+app.get('/topics', topicsHandler);
 
 // 404 Handler for unmatched routes
 app.use((req, res) => {

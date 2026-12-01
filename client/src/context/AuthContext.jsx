@@ -2,10 +2,32 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
+const USER_CACHE_KEY = 'placement_os_user';
+
+const getCachedUser = () => {
+  try {
+    const raw = sessionStorage.getItem(USER_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const setCachedUser = (userData) => {
+  try {
+    if (userData) {
+      sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(userData));
+    } else {
+      sessionStorage.removeItem(USER_CACHE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+};
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => getCachedUser());
+  const [loading, setLoading] = useState(() => !getCachedUser());
   const [authError, setAuthError] = useState(null);
 
   // Check existing session on load
@@ -16,10 +38,14 @@ export const AuthProvider = ({ children }) => {
         const response = await api.get('/auth/me');
         if (isMounted && response.data?.user) {
           setUser(response.data.user);
+          setCachedUser(response.data.user);
         }
       } catch (err) {
         // Not authenticated or session expired
-        if (isMounted) setUser(null);
+        if (isMounted) {
+          setUser(null);
+          setCachedUser(null);
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -36,6 +62,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.post('/auth/login', { email, password });
       setUser(response.data.user);
+      setCachedUser(response.data.user);
       return { success: true, user: response.data.user };
     } catch (err) {
       const errorMsg = err.response?.data?.message || err.message || 'Login failed';
@@ -44,11 +71,17 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (name, email, password) => {
+  const register = async (name, email, password, confirmPassword) => {
     setAuthError(null);
     try {
-      const response = await api.post('/auth/register', { name, email, password });
+      const response = await api.post('/auth/register', {
+        name,
+        email,
+        password,
+        confirmPassword
+      });
       setUser(response.data.user);
+      setCachedUser(response.data.user);
       return { success: true, user: response.data.user };
     } catch (err) {
       const errorMsg = err.response?.data?.message || err.message || 'Registration failed';
@@ -64,6 +97,7 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout error:', err);
     } finally {
       setUser(null);
+      setCachedUser(null);
     }
   };
 

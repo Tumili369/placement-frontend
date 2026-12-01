@@ -1,9 +1,22 @@
 import axios from 'axios';
 
+const getBaseURL = () => {
+  let url = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+  url = url.trim().replace(/\/$/, ''); // Remove trailing slash
+  // If the user entered just https://domain.onrender.com, ensure /api/v1 is appended
+  if (!url.endsWith('/api/v1') && !url.endsWith('/api')) {
+    url = `${url}/api/v1`;
+  } else if (url.endsWith('/api')) {
+    url = `${url}/v1`;
+  }
+  return url;
+};
+
 // Create a centralized Axios instance configured for HTTP-only cookie auth
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
+  baseURL: getBaseURL(),
   withCredentials: true,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },

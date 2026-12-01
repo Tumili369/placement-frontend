@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Code2,
   Search,
@@ -47,6 +47,7 @@ export default function ProblemLibraryPage() {
   });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const isFirstFetchRef = useRef(true);
 
   // Fetch topics
   useEffect(() => {
@@ -89,9 +90,14 @@ export default function ProblemLibraryPage() {
   };
 
   useEffect(() => {
+    if (isFirstFetchRef.current) {
+      isFirstFetchRef.current = false;
+      fetchProblems();
+      return;
+    }
     const timer = setTimeout(() => {
       fetchProblems();
-    }, 250);
+    }, search ? 250 : 0);
     return () => clearTimeout(timer);
   }, [search, platform, difficulty, selectedTopicId, statusFilter, languageFilter, needsRevisionOnly, sortBy]);
 

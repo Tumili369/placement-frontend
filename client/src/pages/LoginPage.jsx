@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Terminal, Lock, Mail, User, Eye, EyeOff, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
+import { Terminal, Lock, Mail, User, Eye, EyeOff, ArrowRight, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
 
@@ -17,6 +21,8 @@ export default function LoginPage() {
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
+
+  const passwordsMatch = password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,7 +33,7 @@ export default function LoginPage() {
       return;
     }
 
-    if (!isLogin && !name) {
+    if (!isLogin && !name.trim()) {
       setLocalError('Please enter your full name.');
       return;
     }
@@ -37,18 +43,40 @@ export default function LoginPage() {
       return;
     }
 
-    setSubmitting(true);
-    let res;
-    if (isLogin) {
-      res = await login(email, password);
-    } else {
-      res = await register(name, email, password);
+    if (!isLogin) {
+      if (!confirmPassword) {
+        setLocalError('Please re-enter your password to confirm.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setLocalError('Passwords do not match. Please re-enter the same password.');
+        return;
+      }
+      setConfirmModalOpen(true);
+      return;
     }
+
+    setSubmitting(true);
+    const res = await login(email, password);
     setSubmitting(false);
 
     if (res.success) {
       navigate(from, { replace: true });
     } else {
+      setLocalError(res.message);
+    }
+  };
+
+  const handleConfirmRegister = async () => {
+    setSubmitting(true);
+    const res = await register(name.trim(), email, password, confirmPassword);
+    setSubmitting(false);
+
+    if (res.success) {
+      setConfirmModalOpen(false);
+      navigate(from, { replace: true });
+    } else {
+      setConfirmModalOpen(false);
       setLocalError(res.message);
     }
   };
@@ -81,6 +109,8 @@ export default function LoginPage() {
             onClick={() => {
               setIsLogin(true);
               setLocalError('');
+              setConfirmPassword('');
+              setConfirmModalOpen(false);
             }}
             className={`flex-1 py-2 text-xs font-mono font-medium rounded-lg transition-all ${
               isLogin
@@ -95,6 +125,8 @@ export default function LoginPage() {
             onClick={() => {
               setIsLogin(false);
               setLocalError('');
+              setConfirmPassword('');
+              setConfirmModalOpen(false);
             }}
             className={`flex-1 py-2 text-xs font-mono font-medium rounded-lg transition-all ${
               !isLogin
@@ -176,6 +208,57 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {!isLogin && (
+            <div>
+              <label className="block text-xs font-mono text-slate-400 mb-1.5">
+                Re-enter Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`w-full pl-10 pr-10 py-2.5 bg-background border rounded-lg text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none transition-colors font-mono ${
+                    confirmPassword.length > 0
+                      ? passwordsMatch
+                        ? 'border-primary/60 focus:border-primary'
+                        : 'border-rose-500/60 focus:border-rose-500'
+                      : 'border-border focus:border-primary'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="p-1 text-slate-500 hover:text-slate-300 absolute right-3 top-2.5"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {confirmPassword.length > 0 && (
+                <p
+                  className={`mt-1.5 text-[11px] font-mono flex items-center gap-1.5 ${
+                    passwordsMatch ? 'text-primary' : 'text-rose-400'
+                  }`}
+                >
+                  {passwordsMatch ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Both passwords match</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>Passwords do not match</span>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting}
@@ -201,6 +284,24 @@ export default function LoginPage() {
           <span>bcrypt Hashing • Secure HTTP-Only Cookie</span>
         </div>
       </div>
+
+      {/* Account Creation Confirmation Modal */}
+      <ConfirmModal
+        isOpen={confirmModalOpen}
+        title="Confirm Account Details"
+        message="Please confirm your account details and password match before saving your new account."
+        variant="primary"
+        confirmText="Save & Create Account"
+        cancelText="Go Back"
+        loading={submitting}
+        details={[
+          { label: 'Full Name', value: name.trim() },
+          { label: 'Email Address', value: email },
+          { label: 'Password Match', value: 'Verified' }
+        ]}
+        onConfirm={handleConfirmRegister}
+        onCancel={() => setConfirmModalOpen(false)}
+      />
     </div>
   );
 }
